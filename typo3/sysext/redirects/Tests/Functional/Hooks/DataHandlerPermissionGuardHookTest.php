@@ -72,6 +72,27 @@ final class DataHandlerPermissionGuardHookTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function nonAdminUserCannotTakeOverRedirectWithDisallowedSourceHostBySupplyingAllowedValues(): void
+    {
+        $dataHandler = GeneralUtility::makeInstance(DataHandler::class);
+        // Supplying both checked fields must not bypass the permission check
+        // against the persisted record (record 2 belongs to another host).
+        $dataHandler->start([
+            'sys_redirect' => [2 => [
+                'source_host' => '*',
+                'target' => 'https://example.com/bar',
+                'disabled' => 1,
+            ]],
+        ], []);
+        $dataHandler->process_datamap();
+
+        self::assertNotSame([], $dataHandler->errorLog);
+        $record = BackendUtility::getRecord('sys_redirect', 2, 'source_host,disabled', '', false);
+        self::assertSame('other-host.example', $record['source_host']);
+        self::assertSame(0, (int)$record['disabled']);
+    }
+
+    #[Test]
     public function nonAdminUserCanEditShortUrlRedirectWithAllowedSourceHost(): void
     {
         $dataHandler = GeneralUtility::makeInstance(DataHandler::class);

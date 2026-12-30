@@ -53,15 +53,18 @@ final readonly class DataHandlerPermissionGuardHook
 
         // Partial updates (e.g. toggling "disabled" from the list view) only carry the
         // changed fields. Fall back to the persisted values so the permission check is
-        // performed against the record's actual source host and target.
-        if (MathUtility::canBeInterpretedAsInteger($id)
-            && (!isset($redirect['source_host']) || !isset($redirect['target']))
-        ) {
-            $existingRecord = BackendUtility::getRecord('sys_redirect', (int)$id, 'source_host,target') ?? [];
-            $redirect += $existingRecord;
+        // performed against the record's actual source host and target. The persisted
+        // record must be allowed as well, otherwise supplying an allowed source_host
+        // and target would let a user take over a redirect of a site they may not manage.
+        $existingRecord = null;
+        if (MathUtility::canBeInterpretedAsInteger($id)) {
+            $existingRecord = BackendUtility::getRecord('sys_redirect', (int)$id, 'source_host,target');
+            $redirect += $existingRecord ?? [];
         }
 
-        if (!$this->redirectPermissionGuard->isAllowedRedirect($redirect)) {
+        if (($existingRecord !== null && !$this->redirectPermissionGuard->isAllowedRedirect($existingRecord))
+            || !$this->redirectPermissionGuard->isAllowedRedirect($redirect)
+        ) {
             // Reset incoming field array to avoid further processing in DataHandler
             // in case the given source host is not allowed for the current user
             $incomingFieldArray = null;
